@@ -11,13 +11,24 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #000000; }
-        #rider-map { height: 260px; width: 100%; border-radius: 1rem; z-index: 10; }
+        #rider-map { height: 240px; width: 100%; border-radius: 1rem; z-index: 10; }
+        .peer-marker {
+            background: #f59e0b;
+            color: #000000;
+            font-weight: 900;
+            font-size: 10px;
+            padding: 1px 5px;
+            border-radius: 4px;
+            border: 1.5px solid #ffffff;
+            white-space: nowrap;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.6);
+        }
     </style>
 </head>
 <body class="bg-black text-slate-100 min-h-screen flex flex-col max-w-md mx-auto border-x border-slate-900">
 
     <!-- Header -->
-    <header class="px-4 py-3.5 border-b border-slate-900 flex justify-between items-center bg-zinc-950">
+    <header class="px-4 py-3.5 border-b border-slate-900 flex justify-between items-center bg-zinc-950 sticky top-0 z-50">
         <div class="flex items-center gap-2">
             <span class="bg-emerald-500 text-black font-black px-2 py-0.5 rounded text-xs">RIDER</span>
             <span class="font-bold text-sm tracking-wide">KOBAR 160K GPS</span>
@@ -53,7 +64,7 @@
     </main>
 
     <!-- ACTIVE TRACKING VIEW (OLED Dark Mode Hemat Baterai) -->
-    <main id="tracker-view" class="hidden p-4 flex-grow flex flex-col justify-between space-y-4">
+    <main id="tracker-view" class="hidden p-4 flex-grow flex flex-col space-y-4 pb-8">
         <!-- Info Rider & Status Sinyal -->
         <div class="flex justify-between items-center bg-zinc-950 border border-zinc-900 px-4 py-3 rounded-2xl">
             <div>
@@ -100,7 +111,7 @@
         </div>
 
         <!-- Tombol Start / Stop Tracking -->
-        <div class="pt-1 space-y-2">
+        <div class="space-y-2">
             <button id="btn-toggle-gps" onclick="toggleTracking()"
                 class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-black py-4 rounded-2xl text-base tracking-wide transition shadow-lg shadow-emerald-500/20">
                 ▶ MULAI REKAM GPS
@@ -109,9 +120,34 @@
                 Biarkan halaman ini terbuka selama bersepeda. Layar otomatis dijaga tetap menyala (Wake Lock).
             </p>
         </div>
+
+        <!-- TABEL PERINGKAT, SPEED, JARAK DENGAN RIDER TERDEKAT & ETA -->
+        <div class="bg-zinc-950 border border-zinc-900 rounded-2xl p-4 flex flex-col">
+            <div class="flex justify-between items-center mb-3">
+                <h2 class="text-xs font-black text-white uppercase tracking-wider">Peringkat, Rider Terdekat & ETA</h2>
+                <span class="text-xs text-emerald-400 font-bold" id="rider-active-count">0 Aktif</span>
+            </div>
+            <div class="overflow-x-auto max-h-72 overflow-y-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-zinc-800 text-[10px] text-slate-400 uppercase">
+                            <th class="py-2 px-1.5">BIB / Nama</th>
+                            <th class="py-2 px-1.5">Jarak & Selisih</th>
+                            <th class="py-2 px-1.5">Speed</th>
+                            <th class="py-2 px-1.5">Est. Finish</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rider-leaderboard-body" class="divide-y divide-zinc-900 text-xs">
+                        <tr>
+                            <td colspan="4" class="py-6 text-center text-slate-500 text-[11px]">Belum ada sinyal GPS dari peserta lain.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </main>
 
-<script src="js/config.js"></script>
-<script src="js/admin.js?v=3"></script>
+    <script src="js/config.js"></script>
+    <script src="js/tracker.js?v=4"></script>
 </body>
 </html>
