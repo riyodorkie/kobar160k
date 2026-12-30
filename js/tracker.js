@@ -3,6 +3,8 @@ let riderProfile = null;
 let eventMeta = { cot_hours: 12, start_time: null, gpx_data: null };
 let riderMap = null;
 let userMarker = null;
+let peerMarkers = {};
+let participantsNameMap = {};
 let gpxRouteCoords = [];
 let watchId = null;
 let isTracking = false;
@@ -61,7 +63,7 @@ document.getElementById('rider-login-form').addEventListener('submit', async (e)
     }
 });
 
-// 2. Masuk ke Layar Tracker & Muat GPX Panitia
+// 2. Masuk ke Layar Tracker, Muat GPX Panitia & Daftar Peserta
 async function enterTrackerMode() {
     document.getElementById('login-view').classList.add('hidden');
     document.getElementById('tracker-view').classList.remove('hidden');
@@ -74,8 +76,21 @@ async function enterTrackerMode() {
         eventMeta = settings;
     }
 
+    await loadParticipantsDirectory();
     initRiderMap();
     updateOfflineBadge();
+    await refreshPeerRiders();
+    subscribePeerUpdates();
+}
+
+async function loadParticipantsDirectory() {
+    const { data } = await supabaseClient.from('participants').select('bib_number, full_name');
+    if (data) {
+        participantsNameMap = {};
+        data.forEach(p => {
+            participantsNameMap[p.bib_number] = p.full_name;
+        });
+    }
 }
 
 function initRiderMap() {
@@ -113,7 +128,6 @@ async function toggleTracking() {
             return;
         }
 
-        // Aktifkan Screen Wake Lock agar layar HP tidak otomatis mati
         try {
             if ('wakeLock' in navigator) {
                 wakeLock = await navigator.wakeLock.request('screen');
@@ -151,20 +165,18 @@ async function onGpsUpdate(pos) {
     const lng = pos.coords.longitude;
     const now = Date.now();
 
-    // Update marker di peta HP peserta
     if (!userMarker) {
         userMarker = L.circleMarker([lat, lng], {
             radius: 8,
             color: '#ffffff',
             fillColor: '#38bdf8',
             fillOpacity: 1
-        }).addTo(riderMap);
+        }).bindPopup(`<b>Saya (${riderProfile.bib_number})</b>`).addTo(riderMap);
     } else {
         userMarker.setLatLng([lat, lng]);
     }
     riderMap.panTo([lat, lng]);
 
-    // Hitung penambahan jarak (filter noise GPS < 5 meter)
     if (lastPosition) {
         const deltaKm = haversineKm(lastPosition.lat, lastPosition.lng, lat, lng);
         if (deltaKm >= 0.005 && deltaKm < 2.0) {
@@ -173,10 +185,8 @@ async function onGpsUpdate(pos) {
     }
     lastPosition = { lat, lng };
 
-    // Cek apakah keluar jalur GPX (> 200 meter)
     checkOffRoute(lat, lng);
 
-    // Hitung Kecepatan Rata-rata & ETA
     const elapsedHours = Math.max((now - startTrackingTime) / 3600000, 0.01);
     const avgSpeed = totalDistanceKm / elapsedHours;
     const remainingKm = Math.max(160 - totalDistanceKm, 0);
@@ -190,7 +200,6 @@ async function onGpsUpdate(pos) {
         etaText = etaDate.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
     }
 
-    // Tentukan status COT (Target 160km / 12 jam = 13.33 km/j)
     let statusCot = 'safe';
     const cotPill = document.getElementById('hud-cot-pill');
     if (totalDistanceKm > 1 && avgSpeed < 13.3) {
@@ -206,12 +215,10 @@ async function onGpsUpdate(pos) {
         cotPill.innerText = 'PACE AMAN';
     }
 
-    // Perbarui layar HP peserta
     document.getElementById('hud-dist').innerText = totalDistanceKm.toFixed(1);
     document.getElementById('hud-speed').innerText = avgSpeed.toFixed(1);
     document.getElementById('hud-eta').innerText = etaText;
 
-    // Kirim data ke server setiap 20 detik (hemat baterai & kuota)
     if (now - lastSentTimestamp >= 20000) {
         lastSentTimestamp = now;
         const logPayload = {
@@ -232,7 +239,7 @@ function onGpsError(err) {
     console.warn('GPS Error:', err.message);
 }
 
-// 5. Kirim ke Supabase atau Simpan ke Memori Offline jika Blank Spot
+// 5. Kirim ke Supabase atau Simpan ke Memori Offline
 async function sendOrQueueLog(payload) {
     const syncEl = document.getElementById('sync-status');
     try {
@@ -243,6 +250,7 @@ async function sendOrQueueLog(payload) {
         syncEl.className = 'text-[11px] font-bold text-emerald-400';
         syncEl.innerText = '● Online Terhubung';
         await syncOfflineQueue();
+        await refreshPeerRiders();
     } catch (e) {
         syncEl.className = 'text-[11px] font-bold text-amber-400';
         syncEl.innerText = '● Mode Offline (Disimpan)';
@@ -273,7 +281,109 @@ function updateOfflineBadge() {
     document.getElementById('offline-queue-badge').innerText = `Antrean offline: ${queue.length} titik`;
 }
 
-// 6. Rumus Jarak Haversine & Deteksi Keluar Jalur GPX
+// 6. Muat Posisi, Jarak & ETA Rider Lain (Live Radar Peserta)
+async function refreshPeerRiders() {
+    const { data } = await supabaseClient
+        .from('tracking_logs')
+        .select('*')
+        .order('recorded_at', { ascending: false })
+        .limit(300);
+
+    if (!data) return;
+
+    const latestByBib = {};
+    data.forEach(log => {
+        if (!latestByBib[log.bib_number]) {
+            latestByBib[log.bib_number] = log;
+        }
+    });
+
+    const logs = Object.values(latestByBib);
+    logs.sort((a, b) => Number(b.distance_km) - Number(a.distance_km));
+
+    document.getElementById('rider-active-count').innerText = `${logs.length} Aktif`;
+    const tbody = document.getElementById('rider-leaderboard-body');
+
+    if (logs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-500 text-[11px]">Belum ada sinyal GPS dari peserta lain.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = logs.map((log, index) => {
+        const isMe = riderProfile && log.bib_number === riderProfile.bib_number;
+        const name = participantsNameMap[log.bib_number] || 'Peserta';
+        const dist = Number(log.distance_km || 0).toFixed(1);
+        const speed = Number(log.avg_speed_kmh || 0).toFixed(1);
+        const etaStr = log.eta_timestamp
+            ? new Date(log.eta_timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+            : '--:--';
+
+        // Hitung jarak fisik langsung dari posisi HP kita ke rider ini
+        let gapBadge = '';
+        if (isMe) {
+            gapBadge = '<span class="text-[10px] text-sky-400 font-bold">Posisi Anda</span>';
+        } else if (lastPosition) {
+            const directDistKm = haversineKm(lastPosition.lat, lastPosition.lng, log.lat, log.lng);
+            const gapText = directDistKm < 1
+                ? `${Math.round(directDistKm * 1000)} m dari Anda`
+                : `${directDistKm.toFixed(1)} km dari Anda`;
+            const isNearby = directDistKm <= 2.0;
+            gapBadge = `<span class="text-[10px] ${isNearby ? 'text-amber-400 font-bold' : 'text-slate-400'}">${gapText}</span>`;
+        }
+
+        // Tampilkan pin rider lain di peta HP kita
+        if (!isMe && riderMap) {
+            const peerIcon = L.divIcon({
+                className: '',
+                html: `<div class="peer-marker">${log.bib_number}</div>`
+            });
+            if (peerMarkers[log.bib_number]) {
+                peerMarkers[log.bib_number].setLatLng([log.lat, log.lng]);
+            } else {
+                peerMarkers[log.bib_number] = L.marker([log.lat, log.lng], { icon: peerIcon })
+                    .bindPopup(`<b>${log.bib_number} - ${name}</b><br>Jarak tempuh: ${dist} km<br>Speed: ${speed} km/j`)
+                    .addTo(riderMap);
+            }
+        }
+
+        let speedColor = 'text-emerald-400';
+        if (log.status_cot === 'warning') speedColor = 'text-amber-400';
+        if (log.status_cot === 'critical') speedColor = 'text-rose-400';
+
+        return `
+            <tr class="${isMe ? 'bg-emerald-500/10' : 'hover:bg-zinc-900/60'} cursor-pointer" onclick="focusPeerRider('${log.bib_number}', ${log.lat}, ${log.lng})">
+                <td class="py-2.5 px-1.5">
+                    <div class="font-black ${isMe ? 'text-sky-400' : 'text-emerald-400'}">#${index + 1} ${log.bib_number}</div>
+                    <div class="text-[11px] text-white truncate max-w-[95px]">${name}</div>
+                </td>
+                <td class="py-2.5 px-1.5">
+                    <div class="font-bold text-white">${dist} km</div>
+                    <div>${gapBadge}</div>
+                </td>
+                <td class="py-2.5 px-1.5 font-semibold ${speedColor}">${speed} <span class="text-[10px]">km/j</span></td>
+                <td class="py-2.5 px-1.5 font-bold text-slate-200">${etaStr}</td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function subscribePeerUpdates() {
+    supabaseClient
+        .channel('rider-peer-channel')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tracking_logs' }, () => {
+            refreshPeerRiders();
+        })
+        .subscribe();
+}
+
+function focusPeerRider(bib, lat, lng) {
+    if (riderMap) {
+        riderMap.setView([lat, lng], 15);
+        if (peerMarkers[bib]) peerMarkers[bib].openPopup();
+    }
+}
+
+// 7. Rumus Jarak Haversine & Deteksi Keluar Jalur GPX
 function haversineKm(lat1, lon1, lat2, lon2) {
     const R = 6371;
     const dLat = (lat2 - lat1) * Math.PI / 180;
