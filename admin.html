@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Race Control Center — Panitia Kobar 160K</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Leaflet CSS & JS (Gratis tanpa API Key) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        #race-map { height: 520px; width: 100%; border-radius: 0.75rem; z-index: 10; }
+        .bib-marker {
+            background: #10b981;
+            color: #020617;
+            font-weight: 900;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 6px;
+            border: 2px solid #ffffff;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+        }
+        .bib-warning { background: #f59e0b; color: #020617; }
+        .bib-critical { background: #ef4444; color: #ffffff; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <nav class="border-b border-slate-800 bg-slate-900 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-2.5">
+                <span class="bg-emerald-500 text-slate-950 font-black px-2.5 py-1 rounded text-xs">PANITIA</span>
+                <span class="font-bold tracking-wide text-base md:text-lg">RACE CONTROL CENTER • 160K</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+                <span id="live-indicator" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-semibold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> Live Monitoring
+                </span>
+                <a href="index.html" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Halaman Daftar</a>
+                <a href="tracker.html" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 transition">Mode Rider</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Tab Navigasi -->
+    <div class="max-w-7xl mx-auto px-4 pt-5 w-full">
+        <div class="flex gap-2 border-b border-slate-800 pb-3 overflow-x-auto">
+            <button onclick="switchTab('live')" id="tab-btn-live" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 transition">
+                1. Peta Live & Monitoring Speed/ETA
+            </button>
+            <button onclick="switchTab('gpx')" id="tab-btn-gpx" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 hover:bg-slate-800 transition">
+                2. Upload Rute GPX & Titik Checkpoint
+            </button>
+            <button onclick="switchTab('payments')" id="tab-btn-payments" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 hover:bg-slate-800 transition">
+                3. Verifikasi Peserta & Pengaturan QRIS
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 py-6 flex-grow w-full">
+
+        <!-- TAB 1: PETA LIVE & TABEL SPEED / ETA -->
+        <section id="tab-live" class="space-y-6">
+            <!-- Kontrol Waktu Start Lomba -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <div class="text-xs text-slate-400 uppercase font-semibold">Status Waktu Lomba (COT <span id="lbl-cot-hours">12</span> Jam)</div>
+                    <div class="text-lg font-bold text-white" id="lbl-start-status">Belum Dimulai (Klik Flag Off saat pelepasan peserta)</div>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="triggerFlagOff()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs transition shadow-lg shadow-emerald-500/20">
+                        🏁 MULAI LOMBA (FLAG OFF SEKARANG)
+                    </button>
+                    <button onclick="refreshLiveTracking()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-3.5 py-2.5 rounded-xl text-xs transition">
+                        ↻ Refresh Data
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid lg:grid-cols-12 gap-6">
+                <!-- Peta Utama -->
+                <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <div class="flex justify-between items-center mb-3">
+                        <h2 class="text-sm font-bold text-white uppercase tracking-wider">Peta Posisi Peserta Real-Time</h2>
+                        <span class="text-[11px] text-slate-400">Kotawaringin Barat • 160 KM</span>
+                    </div>
+                    <div id="race-map"></div>
+                    <div class="flex flex-wrap gap-4 mt-3 text-[11px] text-slate-400">
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Aman (&ge; 15 km/j)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-500 inline-block"></span> Waspada (13.4 - 14.9 km/j)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-rose-500 inline-block"></span> Kritis / Lewat COT (&lt; 13.3 km/j)</span>
+                    </div>
+                </div>
+
+                <!-- Tabel Kecepatan & ETA Peserta -->
+                <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col">
+                    <div class="flex justify-between items-center mb-3">
+                        <h2 class="text-sm font-bold text-white uppercase tracking-wider">Peringkat, Speed & Prediksi ETA</h2>
+                        <span class="text-xs text-emerald-400 font-bold" id="active-riders-count">0 Aktif</span>
+                    </div>
+                    <div class="overflow-x-auto flex-grow">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-800 text-[11px] text-slate-400 uppercase">
+                                    <th class="py-2 px-2">BIB / Nama</th>
+                                    <th class="py-2 px-2">Jarak</th>
+                                    <th class="py-2 px-2">Avg Speed</th>
+                                    <th class="py-2 px-2">Est. Finish</th>
+                                </tr>
+                            </thead>
+                            <tbody id="leaderboard-body" class="divide-y divide-slate-800/60 text-xs">
+                                <tr>
+                                    <td colspan="4" class="py-8 text-center text-slate-500">Belum ada sinyal GPS dari peserta.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: UPLOAD GPX & TITIK CHECKPOINT -->
+        <section id="tab-gpx" class="hidden grid md:grid-cols-12 gap-6">
+            <!-- Upload GPX -->
+            <div class="md:col-span-5 space-y-6">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                    <h2 class="text-base font-bold text-white mb-1">1. Upload File Rute (.GPX)</h2>
+                    <p class="text-xs text-slate-400 mb-4">Unggah file GPX rute 160 km Kotawaringin Barat untuk ditampilkan di peta panitia dan HP peserta.</p>
+                    <input type="file" id="gpx-file-input" accept=".gpx"
+                        class="w-full text-xs text-slate-400 mb-4 file:mr-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-800 file:text-emerald-400 hover:file:bg-slate-700">
+                    <button onclick="uploadGpxFile()" id="btn-save-gpx"
+                        class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl text-sm transition">
+                        Simpan & Terapkan Rute GPX
+                    </button>
+                    <p id="gpx-status-msg" class="text-xs text-emerald-400 mt-3"></p>
+                </div>
+
+                <!-- Tambah Titik Checkpoint -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                    <h2 class="text-base font-bold text-white mb-1">2. Tambah Titik Checkpoint (CP)</h2>
+                    <p class="text-xs text-slate-400 mb-4">Klik lokasi mana saja pada peta di sebelah kanan untuk mengisi koordinat otomatis, atau isi manual.</p>
+                    <form id="cp-form" class="space-y-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Nama Checkpoint</label>
+                            <input type="text" id="cp_name" required placeholder="Contoh: CP 1 - Kumai / Simpang Runtu"
+                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Posisi KM ke-</label>
+                                <input type="number" step="0.1" id="km_mark" required placeholder="50"
+                                    class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Batas COT (Menit)</label>
+                                <input type="number" id="cot_minutes" placeholder="240"
+                                    class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Latitude</label>
+                                <input type="text" id="cp_lat" required placeholder="-2.6833"
+                                    class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Longitude</label>
+                                <input type="text" id="cp_lng" required placeholder="111.6258"
+                                    class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full bg-slate-800 hover:bg-slate-700 text-emerald-400 font-bold py-2.5 rounded-xl text-xs transition">
+                            + Simpan Titik Checkpoint
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Preview Peta Rute & Daftar CP -->
+            <div class="md:col-span-7 space-y-4">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <div class="text-xs text-slate-400 mb-2">Klik pada peta untuk memilih titik koordinat Checkpoint baru:</div>
+                    <div id="gpx-preview-map" style="height: 360px; border-radius: 0.75rem; z-index: 10;"></div>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <h3 class="text-xs font-bold uppercase text-slate-300 mb-3">Daftar Checkpoint Terpasang</h3>
+                    <div id="cp-list" class="space-y-2 text-xs">
+                        <p class="text-slate-500">Belum ada checkpoint ditambahkan.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: VERIFIKASI PESERTA & PENGATURAN QRIS -->
+        <section id="tab-payments" class="hidden grid md:grid-cols-12 gap-6">
+            <!-- Pengaturan Event & Upload QRIS -->
+            <div class="md:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl p-6 h-fit space-y-4">
+                <h2 class="text-base font-bold text-white">Pengaturan Event & QRIS</h2>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Nama Event</label>
+                    <input type="text" id="set-event-name" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Biaya Dasar (Rp)</label>
+                        <input type="number" id="set-ticket-price" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Target COT (Jam)</label>
+                        <input type="number" id="set-cot-hours" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Ganti Gambar QRIS Panitia</label>
+                    <input type="file" id="set-qris-file" accept="image/*"
+                        class="w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-800 file:text-emerald-400">
+                </div>
+                <button onclick="saveEventSettings()" id="btn-save-settings"
+                    class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl text-xs transition">
+                    Simpan Pengaturan
+                </button>
+            </div>
+
+            <!-- Tabel Verifikasi Pembayaran Peserta -->
+            <div class="md:col-span-8 bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-base font-bold text-white">Daftar & Verifikasi Pembayaran Peserta</h2>
+                    <button onclick="loadAdminParticipants()" class="text-xs text-emerald-400 hover:underline">↻ Muat Ulang</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-[11px] text-slate-400 uppercase">
+                                <th class="py-2.5 px-2">BIB</th>
+                                <th class="py-2.5 px-2">Peserta & WA</th>
+                                <th class="py-2.5 px-2">Nominal Unik</th>
+                                <th class="py-2.5 px-2">Bukti</th>
+                                <th class="py-2.5 px-2">Status / Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-participants-body" class="divide-y divide-slate-800/70 text-xs">
+                            <tr><td colspan="5" class="py-6 text-center text-slate-500">Memuat data...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script src="js/config.js"></script>
+    <script src="js/admin.js"></script>
+</body>
+</html>

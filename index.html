@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kobar 160K Endurance Ride — Pendaftaran</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <nav class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50">
+        <div class="max-w-5xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <span class="bg-emerald-500 text-slate-950 font-black px-2.5 py-1 rounded text-sm">160K</span>
+                <span class="font-bold tracking-wide text-lg" id="nav-event-name">KOBAR ENDURANCE</span>
+            </div>
+            <div class="flex gap-3 text-sm">
+                <a href="tracker.html" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 font-semibold transition">Mode Rider (GPS)</a>
+                <a href="admin.html" class="px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 text-slate-300 transition">Panitia</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="max-w-5xl mx-auto px-4 pt-10 pb-8 text-center">
+        <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold uppercase tracking-wider mb-3">
+            Kotawaringin Barat • Kalimantan Tengah
+        </span>
+        <h1 class="text-3xl md:text-5xl font-black tracking-tight text-white mb-4">
+            Tantangan Gowes Jarak Jauh <span class="text-emerald-400">160 KM</span>
+        </h1>
+        <p class="text-slate-400 max-w-2xl mx-auto text-sm md:text-base">
+            Uji ketahanan fisik dan manajemen waktu Anda melintasi rute 160 km Kotawaringin Barat dengan batas Cut-Off Time (COT) <strong class="text-white" id="hero-cot">12 Jam</strong>. Kuota terbatas 50 peserta.
+        </p>
+
+        <!-- Info Ringkas -->
+        <div class="grid grid-cols-3 gap-3 max-w-lg mx-auto mt-6">
+            <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl">
+                <div class="text-xs text-slate-400">Jarak Total</div>
+                <div class="text-lg font-bold text-white">160 KM</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl">
+                <div class="text-xs text-slate-400">Batas Waktu</div>
+                <div class="text-lg font-bold text-emerald-400"><span id="stat-cot">12</span> Jam</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl">
+                <div class="text-xs text-slate-400">Terdaftar</div>
+                <div class="text-lg font-bold text-white"><span id="stat-count">0</span> / 50</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-5xl mx-auto px-4 pb-16 grid md:grid-cols-12 gap-8 flex-grow w-full">
+        
+        <!-- Kolom Kiri: Form Pendaftaran / Kartu Pembayaran -->
+        <div class="md:col-span-7">
+            <!-- Panel 1: Form Pendaftaran -->
+            <div id="register-card" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+                <h2 class="text-xl font-bold text-white mb-1">Formulir Pendaftaran Peserta</h2>
+                <p class="text-xs text-slate-400 mb-6">Pastikan nomor WhatsApp aktif untuk koordinasi tim evakuasi & akses GPS.</p>
+
+                <form id="register-form" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Nama Lengkap (Sesuai Identitas)</label>
+                        <input type="text" id="full_name" required placeholder="Contoh: Budi Santoso"
+                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Nomor WhatsApp</label>
+                            <input type="tel" id="phone" required placeholder="0812xxxxxxxx"
+                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Kontak Darurat (Keluarga)</label>
+                            <input type="tel" id="emergency_contact" required placeholder="0852xxxxxxxx"
+                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 uppercase mb-1">Kategori Sepeda</label>
+                        <select id="category" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
+                            <option value="Road Bike 160K">Road Bike 160K</option>
+                            <option value="MTB / Gravel 160K">MTB / Gravel 160K</option>
+                            <option value="Folding / Lainnya 160K">Folding / Lainnya 160K</option>
+                        </select>
+                    </div>
+
+                    <div class="pt-2">
+                        <button type="submit" id="btn-submit-reg"
+                            class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3.5 rounded-xl transition shadow-lg shadow-emerald-500/20">
+                            Daftar & Dapatkan Kode QRIS
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Panel 2: Pembayaran QRIS (Muncul setelah daftar / saat cek status) -->
+            <div id="payment-card" class="hidden bg-slate-900 border border-emerald-500/40 rounded-2xl p-6 shadow-xl">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <span class="text-xs text-emerald-400 font-bold uppercase tracking-wider">Detail Registrasi</span>
+                        <h2 class="text-xl font-bold text-white" id="pay-name">Nama Peserta</h2>
+                        <p class="text-xs text-slate-400">Nomor BIB Anda: <strong class="text-white text-sm" id="pay-bib">KOB-001</strong></p>
+                    </div>
+                    <span id="pay-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-400">PENDING</span>
+                </div>
+
+                <!-- Kotak QRIS -->
+                <div class="bg-white text-slate-900 rounded-xl p-5 text-center my-4">
+                    <p class="text-xs font-bold uppercase tracking-widest text-slate-500 mb-2">Scan QRIS Panitia</p>
+                    <div class="w-56 h-56 mx-auto bg-slate-100 rounded-lg flex items-center justify-center overflow-hidden border border-slate-200">
+                        <img id="qris-img" src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=QRIS-KOBAR-160K" alt="QRIS Pembayaran" class="w-full h-full object-contain">
+                    </div>
+                    <p class="text-xs text-slate-500 mt-3">Transfer tepat hingga 3 digit terakhir:</p>
+                    <div class="flex items-center justify-center gap-2 mt-1">
+                        <span class="text-2xl font-black text-slate-900" id="pay-amount">Rp 150.001</span>
+                        <button type="button" onclick="copyAmount()" class="text-xs bg-slate-900 text-white px-2.5 py-1 rounded hover:bg-slate-700">Salin</button>
+                    </div>
+                </div>
+
+                <!-- Upload Bukti Transfer -->
+                <div id="upload-section" class="space-y-3 mt-4 pt-4 border-t border-slate-800">
+                    <label class="block text-xs font-semibold text-slate-300 uppercase">Unggah Bukti Pembayaran (JPG/PNG)</label>
+                    <input type="file" id="proof-file" accept="image/*"
+                        class="w-full text-xs text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-800 file:text-emerald-400 hover:file:bg-slate-700">
+                    <button type="button" onclick="uploadProof()" id="btn-upload-proof"
+                        class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition">
+                        Kirim Bukti Pembayaran
+                    </button>
+                </div>
+
+                <div id="proof-preview-box" class="hidden mt-4 pt-4 border-t border-slate-800 text-center">
+                    <p class="text-xs text-emerald-400 font-semibold mb-2">✓ Bukti pembayaran telah diunggah. Menunggu verifikasi panitia.</p>
+                    <a id="proof-link" href="#" target="_blank" class="text-xs underline text-slate-400 hover:text-white">Lihat Bukti Transfer Saya</a>
+                </div>
+
+                <button type="button" onclick="resetFormView()" class="mt-5 w-full text-xs text-slate-400 hover:text-white underline">
+                    ← Kembali ke Form Pendaftaran Baru
+                </button>
+            </div>
+        </div>
+
+        <!-- Kolom Kanan: Cek Status & Daftar Peserta -->
+        <div class="md:col-span-5 space-y-6">
+            <!-- Kotak Cek Status -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-1">Sudah Mendaftar?</h3>
+                <p class="text-xs text-slate-400 mb-3">Masukkan Nomor BIB (misal: KOB-001) atau Nomor WhatsApp untuk melanjutkan pembayaran atau cek status.</p>
+                <div class="flex gap-2">
+                    <input type="text" id="search-query" placeholder="KOB-001 atau 0812..."
+                        class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                    <button type="button" onclick="checkParticipant()"
+                        class="bg-slate-800 hover:bg-slate-700 text-emerald-400 font-bold px-4 py-2 rounded-xl text-sm transition">
+                        Cek
+                    </button>
+                </div>
+            </div>
+
+            <!-- Daftar Peserta Terdaftar -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-sm font-bold text-white uppercase tracking-wider">Daftar Peserta</h3>
+                    <span class="text-[11px] text-emerald-400 font-medium">Update Real-time</span>
+                </div>
+                <div id="participants-list" class="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+                    <p class="text-xs text-slate-500 text-center py-4">Memuat data peserta...</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/80 py-6 text-center text-xs text-slate-500">
+        © 2026 Panitia Kobar 160K Endurance Ride • Kotawaringin Barat, Kalimantan Tengah
+    </footer>
+
+    <script src="js/config.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
