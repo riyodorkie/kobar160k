@@ -21,16 +21,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     subscribeRealtimeLogs();
 });
 
-// 1. Inisialisasi Peta Leaflet (OpenStreetMap Gratis)
+// 1. Inisialisasi Peta Leaflet (CARTO Basemaps - 100% Gratis Tanpa API Key)
 function initMaps() {
     liveMap = L.map('race-map').setView(KOBAR_CENTER, 11);
     L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; OpenStreetMap & CARTO'
+        subdomains: 'abcd',
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap &copy; CARTO'
     }).addTo(liveMap);
 
     gpxMap = L.map('gpx-preview-map').setView(KOBAR_CENTER, 11);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap'
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        subdomains: 'abcd',
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap &copy; CARTO'
     }).addTo(gpxMap);
 
     // Klik peta di Tab GPX untuk otomatis mengisi koordinat Checkpoint
