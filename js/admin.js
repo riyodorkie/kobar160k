@@ -21,20 +21,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     subscribeRealtimeLogs();
 });
 
-// 1. Inisialisasi Peta Leaflet (CARTO Basemaps - 100% Gratis Tanpa API Key)
+// 1. Inisialisasi Peta Leaflet (OpenStreetMap & Esri - 100% Gratis Tanpa API Key)
 function initMaps() {
     liveMap = L.map('race-map').setView(KOBAR_CENTER, 11);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        subdomains: 'abcd',
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        attribution: '&copy; OpenStreetMap &copy; CARTO'
+        attribution: '&copy; OpenStreetMap contributors'
     }).addTo(liveMap);
 
     gpxMap = L.map('gpx-preview-map').setView(KOBAR_CENTER, 11);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        subdomains: 'abcd',
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        attribution: '&copy; OpenStreetMap &copy; CARTO'
+        attribution: '&copy; OpenStreetMap contributors'
     }).addTo(gpxMap);
 
     // Klik peta di Tab GPX untuk otomatis mengisi koordinat Checkpoint
@@ -106,7 +104,7 @@ function renderGpxOnMaps(gpxText) {
     if (routePolylineLive) liveMap.removeLayer(routePolylineLive);
     if (routePolylinePreview) gpxMap.removeLayer(routePolylinePreview);
 
-    routePolylineLive = L.polyline(latlngs, { color: '#10b981', weight: 4, opacity: 0.8 }).addTo(liveMap);
+    routePolylineLive = L.polyline(latlngs, { color: '#10b981', weight: 4, opacity: 0.9 }).addTo(liveMap);
     routePolylinePreview = L.polyline(latlngs, { color: '#059669', weight: 4 }).addTo(gpxMap);
 
     liveMap.fitBounds(routePolylineLive.getBounds(), { padding: [20, 20] });
