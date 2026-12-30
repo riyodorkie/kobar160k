@@ -80,8 +80,9 @@ async function enterTrackerMode() {
 
 function initRiderMap() {
     riderMap = L.map('rider-map', { zoomControl: false }).setView([-2.6833, 111.6258], 13);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; OSM'
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
     }).addTo(riderMap);
 
     if (eventMeta.gpx_data) {
